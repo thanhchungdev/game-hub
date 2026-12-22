@@ -1,0 +1,25 @@
+services:
+  game:
+    build: .
+    image: trinh-chay-game
+    container_name: trinh-chay-game
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8090}:8080"
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?Hay dat APP_PASSWORD trong file .env}
+      MAX_WINDOWS: ${MAX_WINDOWS:-20}
+      HEAP: ${HEAP:-384m}
+    volumes:
+      - ./games:/games:ro
+      - du-lieu:/data
+    mem_limit: ${MEM_LIMIT:-700m}
+    read_only: true
+    tmpfs: [/tmp:size=16m]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 10s
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+volumes:
+  du-lieu:

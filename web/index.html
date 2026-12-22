@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><title>Trình chạy game Java</title>
+<style>
+:root{--bg:#14171c;--bar:#1f242c;--line:#3a414c;--text:#e6e8eb;--dim:#9aa3af;--on:#3fa87a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:14px system-ui;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:5px 9px}
+button{cursor:pointer}button:hover{border-color:var(--dim)}button.go{background:#2f7d5b;border-color:#2f7d5b}:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+header{display:flex;gap:10px;align-items:center;padding:6px 10px;background:var(--bar);flex-wrap:wrap}header label{display:flex;gap:5px;align-items:center}
+#info{margin-left:auto;color:var(--dim)}#warn{color:#ffb86b}#count{width:58px}
+main{flex:1;position:relative;min-height:0}#empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);text-align:center}
+.win{position:absolute;background:#000;outline:1px solid var(--line);display:flex;flex-direction:column}.win.on{outline:2px solid var(--on);z-index:1}
+.top{height:22px;display:flex;align-items:center;background:var(--bar);flex:none;overflow:hidden}.top b{flex:1;font-weight:500;font-size:12px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top button{border:0;padding:0 7px;height:22px;background:none;border-radius:0}.top button:hover{background:var(--line)}
+.scr{position:relative;flex:1;min-height:0}canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none;outline:0}
+.form{position:absolute;inset:0;background:var(--bg);padding:8px;overflow:auto;display:flex;flex-direction:column;gap:8px}.form label{display:grid;gap:3px}.form input:not([type=checkbox]):not([type=radio]),.form textarea,.form select{width:100%}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.note{background:var(--bar);border:1px solid var(--line);border-radius:6px;padding:8px;overflow-wrap:anywhere;white-space:pre-wrap}
+.cmds{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:4px;padding:3px;background:#000a}a{color:#7fd1ae}
+dialog{background:var(--bar);color:var(--text);border:1px solid var(--line);border-radius:8px;max-width:640px}#keys{display:grid;grid-template-columns:repeat(4,auto);gap:6px 10px;align-items:center;margin:12px 0}
+</style>
+<header>
+<label>Game <select id="game"></select></label><label>Số cửa sổ <input id="count" type="number" min="1" value="1"></label>
+<label>Màn hình <select id="size"><option>240x320<option>320x240<option>128x160<option>176x208<option>176x220<option>240x400<option>320x480<option>360x640<option>480x320<option>640x360</select></label>
+<button class="go" id="run">Mở</button><button id="remap">Đổi phím</button><span id="warn" role="status"></span><span id="info"></span>
+</header>
+<main id="area"><div id="empty">Chọn game, đặt số cửa sổ rồi bấm Mở.<br>Bấm vào một cửa sổ để điều khiển. Bấm ⛶ để phóng to.</div></main>
+<dialog id="dlg"><b>Đổi phím</b><div style="color:var(--dim)">Bấm vào một ô rồi nhấn phím mới. Áp dụng cho mọi game trên trình duyệt này. Chữ cái đã gán sẽ không gõ được trong game.</div><div id="keys"></div><div class="row"><button id="reset">Về mặc định</button><button class="go" id="done">Xong</button></div></dialog>
+<script>
+const $=i=>document.getElementById(i),wins=new Map;let st={games:[],sessions:[]},focus=0,big=0;
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+// ----- keys: event.code -> phone code -----
+const KEYS=[['Lên',-1,'ArrowUp'],['Xuống',-2,'ArrowDown'],['Trái',-3,'ArrowLeft'],['Phải',-4,'ArrowRight'],['Chọn / đánh',-5,'Enter'],['Phím mềm trái',-6,'F1'],['Phím mềm phải',-7,'F2'],['Xóa',-8,'Backspace'],
+ ...'1234567890'.split('').map(c=>['Số '+c,c.charCodeAt(0),'Digit'+c]),['Phím *',42,''],['Phím #',35,'']];
+let custom={};try{custom=JSON.parse(localStorage.keys||'{}')}catch{}
+const keyOf=k=>custom[k[1]]??k[2];
+function phone(e){
+ for(const k of KEYS)if(custom[k[1]]===e.code)return k[1];
+ for(const k of KEYS)if(k[2]===e.code&&k[1]<0)return custom[k[1]]?0:k[1];
+ if(e.code==='NumpadEnter')return -5;if(e.code==='Escape')return -7;if(e.code==='Delete')return -8;
+ return e.key.length===1&&e.key>=' '&&e.key<='~'?e.key.charCodeAt(0):0}
+function drawKeys(){$('keys').replaceChildren(...KEYS.flatMap(k=>{const b=el('button',{textContent:keyOf(k)||'(gõ trực tiếp)'});
+ b.onclick=()=>{b.textContent='Nhấn phím...';b.onkeydown=e=>{e.preventDefault();e.stopPropagation();for(const c in custom)if(custom[c]===e.code)delete custom[c];custom[k[1]]=e.code;localStorage.keys=JSON.stringify(custom);drawKeys()};b.onblur=drawKeys};return[el('span',{textContent:k[0]}),b]}))}
+$('remap').onclick=()=>{drawKeys();$('dlg').showModal()};$('done').onclick=()=>$('dlg').close();$('reset').onclick=()=>{custom={};localStorage.removeItem('keys');drawKeys()};
+// ----- one game window -----
+class Win{
+ constructor(s){this.s=s;this.down=new Map;this.dead=0;
+  this.cv=el('canvas',{width:s.w,height:s.h,tabIndex:0});this.g=this.cv.getContext('2d',{alpha:false});this.over=el('div',{className:'form',hidden:true});this.cmds=el('div',{className:'cmds',hidden:true});
+  const z=el('button',{textContent:'⛶',title:'Phóng to / thu nhỏ'}),x=el('button',{textContent:'✕',title:'Đóng game'});
+  this.el=el('div',{className:'win'},el('div',{className:'top'},el('b',{textContent:s.game.replace(/\.jar$/i,'')+(s.slot>1?' ('+s.slot+')':'')}),z,x),el('div',{className:'scr'},this.cv,this.cmds,this.over));
+  z.onclick=()=>{big=big===s.id?0:s.id;pick(s.id);layout();this.cv.focus()};x.onclick=()=>{if(confirm('Đóng '+this.el.querySelector('b').textContent+'?'))api('/api/stop',{id:s.id})};
+  this.el.onpointerdown=()=>pick(s.id);this.cv.onfocus=()=>pick(s.id);
+  this.cv.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const c=this.down.get(e.code)??phone(e);if(!c)return;e.preventDefault();this.send('k'+(this.down.has(e.code)?2:0)+' '+c);this.down.set(e.code,c)};
+  this.cv.onkeyup=e=>{const c=this.down.get(e.code);if(c){this.down.delete(e.code);this.send('k1 '+c)}};
+  this.cv.onblur=()=>{for(const c of this.down.values())this.send('k1 '+c);this.down.clear()};
+  const p=(k,e)=>{const r=this.cv.getBoundingClientRect();this.send('p'+k+' '+Math.floor((e.clientX-r.left)*s.w/r.width)+' '+Math.floor((e.clientY-r.top)*s.h/r.height))};
+  this.cv.onpointerdown=e=>{this.cv.setPointerCapture(e.pointerId);this.held=1;p(0,e)};this.cv.onpointermove=e=>{if(this.held)p(2,e)};this.cv.onpointerup=this.cv.onpointercancel=e=>{if(this.held){this.held=0;p(1,e)}};
+  $('area').append(this.el);this.open()}
+ open(){this.ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?id='+this.s.id);this.ws.binaryType='arraybuffer';
+  this.ws.onmessage=e=>typeof e.data==='string'?this.text(e.data):this.q=(this.q||Promise.resolve()).then(()=>this.frame(e.data)).catch(console.error);this.ws.onclose=()=>{if(!this.dead)setTimeout(refresh,1500)}}
+ send(m){if(this.ws.readyState===1)this.ws.send(m)}
+ async frame(b){const t=performance.now(),v=new DataView(b),x=v.getUint16(0),y=v.getUint16(2),w=v.getUint16(4),h=v.getUint16(6),n=v.getUint8(8);
+  const d=new Uint8Array(await new Response(new Blob([new Uint8Array(b,9)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),im=this.g.createImageData(w,h),o=im.data;
+  for(let i=0,j=0,k=n*3;i<o.length;i+=4){const q=n?d[k++]*3:j;j+=3;o[i]=d[q];o[i+1]=d[q+1];o[i+2]=d[q+2];o[i+3]=255}
+  this.g.putImageData(im,x,y);this.frames=(this.frames||0)+1;
+  // the window in use refreshes fast, the others slowly, a hidden tab not at all
+  const next=()=>document.hidden?this.wait=1:this.send('n');this.nextFrame=next;setTimeout(next,Math.max(0,(focus===this.s.id?40:250)-(performance.now()-t)))}
+ text(m){if(m[0]==='E'){this.dead=1;this.over.hidden=false;this.over.replaceChildren(el('div',{className:'note',textContent:m.slice(1)}));setTimeout(refresh,1200);return}this.ui(JSON.parse(m.slice(1)))}
+ ui(u){const say=(op,a='')=>this.send('u'+u.id+' '+op+' '+a),btns=(l,f)=>el('div',{className:'row'},...l.map((t,i)=>el('button',{textContent:t||'Chọn',onclick:()=>f(i)}))),k=[];
+  for(const n of u.notices){const r=el('div',{className:'note'},el('b',{textContent:n.title||''}),'\n'+(n.text||'')+'\n');if(n.link&&/^https?:/i.test(n.link))r.append(el('a',{href:n.link,target:'_blank',rel:'noopener noreferrer',textContent:'Mở liên kết'}));r.append(btns(n.cmds,i=>this.send('u'+n.id+' a '+i)));k.push(r)}
+  if(u.items){k.push(el('b',{textContent:u.title||''}));let first;
+   u.items.forEach((it,i)=>{const f=(...c)=>k.push(el('label',{},it.label||'',...c));
+    if(it.t==='text'){const e=el(it.multi?'textarea':'input',{value:it.value,maxLength:it.max,readOnly:it.locked});if(!it.multi)e.type=it.password?'password':'text';if(it.number)e.inputMode='numeric';e.oninput=()=>say('v',i+' '+e.value);first??=e;f(e)}
+    else if(it.t==='choice'&&it.kind===3){const e=el('select',{size:Math.max(2,Math.min(12,it.rows.length))},...it.rows.map(r=>el('option',{textContent:r[0],selected:r[1]})));const go=()=>{say('s',i+' '+e.selectedIndex+' 1');say('f')};e.onchange=()=>say('s',i+' '+e.selectedIndex+' 1');e.ondblclick=go;e.onkeydown=z=>{if(z.key==='Enter')go()};first??=e;f(e)}
+    else if(it.t==='choice')k.push(el('div',{},it.label||'',...it.rows.map((r,j)=>{const e=el('input',{type:it.kind===2?'checkbox':'radio',name:'r'+this.s.id+'_'+i,checked:r[1]});e.onchange=()=>say('s',i+' '+j+' '+(e.checked?1:0));return el('label',{className:'row',style:'display:flex'},e,r[2]?el('img',{src:r[2],alt:''}):'',r[0])})));
+    else if(it.t==='gauge'){const e=el('input',{type:'range',min:0,max:Math.max(1,it.max),disabled:it.locked});e.value=it.value;e.onchange=()=>say('v',i+' '+e.value);f(e)}
+    else if(it.t==='date'){const e=el('input',{type:['','date','time','datetime-local'][it.mode],value:it.value});e.onchange=()=>say('v',i+' '+e.value);f(e)}
+    else k.push(el('div',{},el('b',{textContent:it.label?it.label+' ':''}),it.img?el('img',{src:it.img,alt:it.value||''}):it.value||''));
+    if(it.cmds?.length)k.push(btns(it.cmds,j=>say('i',i+' '+j)))});
+   k.push(btns(u.cmds||[],i=>say('b',i)));this.over.replaceChildren(...k);this.over.hidden=false;if(focus===this.s.id)first?.focus()}
+  else{const was=!this.over.hidden;this.over.replaceChildren(...k);this.over.hidden=!k.length;if(was&&!k.length&&focus===this.s.id)this.cv.focus()}
+  this.cmds.hidden=!!u.items||!u.cmds?.length;this.cmds.replaceChildren(...(u.items?[]:u.cmds||[]).map((t,i)=>el('button',{textContent:t,onclick:()=>{say('b',i);this.cv.focus()}})))}
+ close(){this.dead=1;this.ws.close();this.el.remove()}
+}
+document.onvisibilitychange=()=>{if(!document.hidden)for(const w of wins.values())if(w.wait){w.wait=0;w.send('n')}};
+function pick(id){if(focus===id)return;focus=id;for(const w of wins.values()){w.el.classList.toggle('on',w.s.id===id);if(w.s.id===id)w.nextFrame?.()}}
+// ----- fit every window on the screen, as large as possible -----
+function place(l,x0,y0,W,H){if(!l.length)return;const G=6,T=22;let best={s:0};const w=Math.max(...l.map(a=>a.s.w)),h=Math.max(...l.map(a=>a.s.h));
+ for(let c=1;c<=l.length;c++){const r=Math.ceil(l.length/c),s=Math.min((W-G*(c+1))/c/w,((H-G*(r+1))/r-T)/h);if(s>best.s)best={s,c,r}}
+ const s=Math.min(best.s,3),dx=(W-(best.c*(w*s+G)-G))/2,dy=(H-(best.r*(h*s+T+G)-G))/2;
+ l.forEach((a,i)=>Object.assign(a.el.style,{left:x0+dx+i%best.c*(w*s+G)+'px',top:y0+dy+Math.floor(i/best.c)*(h*s+T+G)+'px',width:a.s.w*s+'px',height:a.s.h*s+T+'px'}))}
+function layout(){const l=[...wins.values()],W=$('area').clientWidth,H=$('area').clientHeight,b=wins.get(big);$('empty').hidden=l.length>0;
+ if(!b||l.length===1)return place(l,0,0,W,H);const s=Math.min((H-34)/b.s.h,(W*.6)/b.s.w),bw=b.s.w*s+12;place([b],0,0,bw,H);
+ Object.assign(b.el.style,{left:'6px',top:'6px',width:b.s.w*s+'px',height:b.s.h*s+22+'px'});place(l.filter(a=>a!==b),bw,0,W-bw,H)}
+new ResizeObserver(layout).observe($('area'));
+// ----- server state -----
+function apply(n){st=n;const g=$('game').value||localStorage.game;$('game').replaceChildren(...n.games.map(x=>el('option',{value:x.name,textContent:x.name.replace(/\.jar$/i,'')})));if(n.games.some(x=>x.name===g))$('game').value=g;$('count').max=n.max;
+ $('info').textContent=n.sessions.length+'/'+n.max+' cửa sổ · RAM '+n.rss+' MB';
+ for(const[id,w]of wins)if(!n.sessions.some(s=>s.id===id)){w.close();wins.delete(id)}else if(w.ws.readyState>1){w.dead=0;w.open()}
+ for(const s of n.sessions)if(!wins.has(s.id))wins.set(s.id,new Win(s));if(!wins.has(big))big=0;if(!wins.has(focus)&&wins.size){const w=wins.values().next().value;pick(w.s.id);if(document.activeElement===document.body)w.cv.focus()}layout();check()}
+function check(m){const g=st.games.find(x=>x.name===$('game').value);$('warn').textContent=m||(!st.games.length?'Chưa có file .jar trong thư mục games':g?.error||(g?.missing.length?'Thiếu '+g.missing.length+' chức năng, game có thể lỗi':''));$('warn').title=m?'':g?.missing.join('\n')||''}
+async function api(u,b){try{const r=await fetch(u,b&&{method:'POST',body:new URLSearchParams(b)});if(r.status===401)return location.reload();if(!r.ok)return check(await r.text());apply(await r.json())}catch{check('Mất kết nối máy chủ')}}
+const refresh=()=>api('/api/state');
+$('run').onclick=()=>{const[w,h]=$('size').value.split('x');localStorage.game=$('game').value;api('/api/start',{game:$('game').value,count:$('count').value,w,h})};
+$('game').onchange=()=>{localStorage.game=$('game').value;check()};refresh();setInterval(()=>{if(!document.hidden)refresh()},10000);
+</script></html>

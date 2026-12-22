@@ -1,0 +1,29 @@
+CHẠY GAME JAVA TRÊN SERVER BẰNG DOCKER
+
+Cài đặt
+  1. Chép cả thư mục TrinhChayServer lên server.
+  2. cp .env.example .env   rồi mở .env, đặt APP_PASSWORD (mật khẩu trang web, nên dài và khó đoán).
+  3. docker compose up -d --build
+  4. Mở http://DIA-CHI-SERVER:8090 bằng Chrome, Edge hoặc Firefox bản mới.
+
+Thêm game: chép file .jar vào thư mục games, danh sách tự cập nhật sau vài giây. Không cần khởi động lại.
+
+Sử dụng
+  - Chọn game, đặt số cửa sổ, bấm Mở. Mỗi cửa sổ lưu tài khoản và dữ liệu riêng.
+  - Bấm vào cửa sổ để điều khiển. Nút ⛶ phóng to / thu nhỏ, nút ✕ đóng game.
+  - Mũi tên = di chuyển, Enter = chọn/đánh, F1 / F2 (hoặc Esc) = phím mềm trái / phải, Backspace = xóa.
+  - Đóng trình duyệt thì game VẪN CHẠY trên server. Mở lại trang là thấy tiếp.
+  - Khởi động lại container thì dữ liệu còn, nhưng phải bấm Mở lại các cửa sổ.
+
+Bảo mật
+  - Trang dùng HTTP thường. Nếu truy cập qua Internet, hãy đặt sau HTTPS (Caddy, Nginx...) hoặc VPN,
+    vì mật khẩu trang và mật khẩu game đi qua kết nối này. Proxy cần cho phép WebSocket và giữ nguyên header Host.
+
+Lệnh hữu ích
+  docker compose logs -f          xem nhật ký
+  docker stats trinh-chay-game    xem RAM / CPU
+  docker compose down             dừng (giữ dữ liệu). KHÔNG thêm -v, vì -v xóa hết dữ liệu game.
+  docker compose cp game:/data ./sao-luu      sao lưu dữ liệu game
+
+Chỉnh RAM: sửa HEAP, MEM_LIMIT, MAX_WINDOWS trong .env rồi chạy lại docker compose up -d.
+Bản server không có âm thanh.
