@@ -10,7 +10,7 @@ Thêm game: chép file .jar vào thư mục games, danh sách tự cập nhật 
 
 Sử dụng
   - Chọn game, đặt số cửa sổ, bấm Mở. Mỗi cửa sổ lưu tài khoản và dữ liệu riêng.
-  - Bấm vào cửa sổ để điều khiển. Nút ⛶ phóng to / thu nhỏ, nút ✕ đóng game.
+  - Bấm vào cửa sổ để điều khiển. Nút ⛶ phóng to / thu nhỏ, nút ✕ đóng game. Nút Đóng tất cả đóng mọi cửa sổ.
   - Mũi tên = di chuyển, Enter = chọn/đánh, F1 / F2 (hoặc Esc) = phím mềm trái / phải, Backspace = xóa.
   - Đóng trình duyệt thì game VẪN CHẠY trên server. Mở lại trang là thấy tiếp.
   - Khởi động lại container thì dữ liệu còn, nhưng phải bấm Mở lại các cửa sổ.

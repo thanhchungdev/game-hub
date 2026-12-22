@@ -85,6 +85,7 @@ public final class Server {
         if (q.path.equals("/api/state") && !post) json = state();
         else if (q.path.equals("/api/start") && post) json = start(q);
         else if (q.path.equals("/api/stop") && post) { Session s = SESSIONS.get(number(q, "id", 0, Integer.MAX_VALUE)); if (s != null) stop(s); json = state(); }
+        else if (q.path.equals("/api/stop-all") && post) { stopAll(); json = state(); }
         else throw new Bad(404, "Không có trang này");
         reply(out, 200, "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8), "");
     }
@@ -137,6 +138,13 @@ public final class Server {
     private static void stop(Session s) {
         SESSIONS.remove(s.id); s.phone().stop();
         Clock.after(6000, () -> { int n = s.phone().threads(); if (n > 0) System.out.println("[canh bao] " + s.game + " (" + s.slot + ") con " + n + " luong chua dung"); if (GC.compareAndSet(false, true)) Clock.after(2000, () -> { GC.set(false); System.gc(); }); });
+    }
+    /** In parallel, because each game may take a moment to save. */
+    private static void stopAll() {
+        synchronized (START) {
+            List<Thread> l = new ArrayList<>(); for (Session s : SESSIONS.values()) { Thread t = new Thread(() -> stop(s)); t.start(); l.add(t); }
+            for (Thread t : l) try { t.join(3000); } catch (InterruptedException ignored) {}
+        }
     }
     private static void upgrade(Request q, java.net.Socket c, InputStream in, OutputStream out) throws IOException, Bad {
         Session s = SESSIONS.get(number(q, "id", 0, Integer.MAX_VALUE)); String key = q.head.get("sec-websocket-key");

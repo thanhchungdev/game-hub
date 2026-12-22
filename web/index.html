@@ -20,7 +20,7 @@ dialog{background:var(--bar);color:var(--text);border:1px solid var(--line);bord
 <header>
 <label>Game <select id="game"></select></label><label>Số cửa sổ <input id="count" type="number" min="1" value="1"></label>
 <label>Màn hình <select id="size"><option>240x320<option>320x240<option>128x160<option>176x208<option>176x220<option>240x400<option>320x480<option>360x640<option>480x320<option>640x360</select></label>
-<button class="go" id="run">Mở</button><button id="remap">Đổi phím</button><span id="warn" role="status"></span><span id="info"></span>
+<button class="go" id="run">Mở</button><button id="stopAll" hidden>Đóng tất cả</button><button id="remap">Đổi phím</button><span id="warn" role="status"></span><span id="info"></span>
 </header>
 <main id="area"><div id="empty">Chọn game, đặt số cửa sổ rồi bấm Mở.<br>Bấm vào một cửa sổ để điều khiển. Bấm ⛶ để phóng to.</div></main>
 <dialog id="dlg"><b>Đổi phím</b><div style="color:var(--dim)">Bấm vào một ô rồi nhấn phím mới. Áp dụng cho mọi game trên trình duyệt này. Chữ cái đã gán sẽ không gõ được trong game.</div><div id="keys"></div><div class="row"><button id="reset">Về mặc định</button><button class="go" id="done">Xong</button></div></dialog>
@@ -93,12 +93,13 @@ function layout(){const l=[...wins.values()],W=$('area').clientWidth,H=$('area')
 new ResizeObserver(layout).observe($('area'));
 // ----- server state -----
 function apply(n){st=n;const g=$('game').value||localStorage.game;$('game').replaceChildren(...n.games.map(x=>el('option',{value:x.name,textContent:x.name.replace(/\.jar$/i,'')})));if(n.games.some(x=>x.name===g))$('game').value=g;$('count').max=n.max;
- $('info').textContent=n.sessions.length+'/'+n.max+' cửa sổ · RAM '+n.rss+' MB';
+ $('stopAll').hidden=!n.sessions.length;$('info').textContent=n.sessions.length+'/'+n.max+' cửa sổ · RAM '+n.rss+' MB';
  for(const[id,w]of wins)if(!n.sessions.some(s=>s.id===id)){w.close();wins.delete(id)}else if(w.ws.readyState>1){w.dead=0;w.open()}
  for(const s of n.sessions)if(!wins.has(s.id))wins.set(s.id,new Win(s));if(!wins.has(big))big=0;if(!wins.has(focus)&&wins.size){const w=wins.values().next().value;pick(w.s.id);if(document.activeElement===document.body)w.cv.focus()}layout();check()}
 function check(m){const g=st.games.find(x=>x.name===$('game').value);$('warn').textContent=m||(!st.games.length?'Chưa có file .jar trong thư mục games':g?.error||(g?.missing.length?'Thiếu '+g.missing.length+' chức năng, game có thể lỗi':''));$('warn').title=m?'':g?.missing.join('\n')||''}
 async function api(u,b){try{const r=await fetch(u,b&&{method:'POST',body:new URLSearchParams(b)});if(r.status===401)return location.reload();if(!r.ok)return check(await r.text());apply(await r.json())}catch{check('Mất kết nối máy chủ')}}
 const refresh=()=>api('/api/state');
 $('run').onclick=()=>{const[w,h]=$('size').value.split('x');localStorage.game=$('game').value;api('/api/start',{game:$('game').value,count:$('count').value,w,h})};
+$('stopAll').onclick=()=>{if(confirm('Đóng tất cả '+st.sessions.length+' cửa sổ đang mở?'))api('/api/stop-all',{})};
 $('game').onchange=()=>{localStorage.game=$('game').value;check()};refresh();setInterval(()=>{if(!document.hidden)refresh()},10000);
 </script></html>
