@@ -18,7 +18,7 @@ public final class GameLoader extends ClassLoader {
         return n.startsWith("javax.microedition.") || n.startsWith("javax.wireless.") || n.startsWith("com.nokia.mid.") || ALLOWED.contains(n)
                 || n.matches("java\\.(lang|io|util)\\.\\w*(Exception|Error)");
     }
-    private final Map<String, byte[]> files; // shared by all windows of the same game, never modified
+    final Map<String, byte[]> files; // shared by all windows of the same game, never modified
 
     GameLoader(Map<String, byte[]> jar) { super(GameLoader.class.getClassLoader()); files = jar; current = this; }
     @Override protected Class<?> loadClass(String n, boolean resolve) throws ClassNotFoundException {

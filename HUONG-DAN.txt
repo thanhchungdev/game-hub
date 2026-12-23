@@ -25,5 +25,11 @@ Lệnh hữu ích
   docker compose down             dừng (giữ dữ liệu). KHÔNG thêm -v, vì -v xóa hết dữ liệu game.
   docker compose cp game:/data ./sao-luu      sao lưu dữ liệu game
 
+Tự lưu hình ảnh (quái, vật phẩm... game tải về từ server)
+  1. Đặt SAVE_IMAGES=1 trong .env rồi chạy docker compose up -d --build
+  2. Chơi bình thường. Gặp quái nào thì ảnh quái đó được lưu, ảnh trùng chỉ lưu một lần, tối đa 5000 ảnh mỗi game.
+  3. docker compose cp game:/data/anh ./anh      chép ảnh ra ngoài
+  Đặt lại SAVE_IMAGES=0 khi không cần nữa.
+
 Chỉnh RAM: sửa HEAP, MEM_LIMIT, MAX_WINDOWS trong .env rồi chạy lại docker compose up -d.
 Bản server không có âm thanh.

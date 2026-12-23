@@ -10,6 +10,7 @@ services:
       APP_PASSWORD: ${APP_PASSWORD:?Hay dat APP_PASSWORD trong file .env}
       MAX_WINDOWS: ${MAX_WINDOWS:-20}
       HEAP: ${HEAP:-384m}
+      SAVE_IMAGES: ${SAVE_IMAGES:-0}
     volumes:
       - ./games:/games:ro
       - du-lieu:/data

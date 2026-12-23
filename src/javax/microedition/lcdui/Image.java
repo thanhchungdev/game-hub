@@ -33,6 +33,7 @@ public class Image {
         try { b = ImageIO.read(new ByteArrayInputStream(d, off, len)); }
         catch (IOException e) { throw new IllegalArgumentException("bad image: " + e.getMessage()); }
         if (b == null) throw new IllegalArgumentException("bad image");
+        runner.ImageSaver.save(d, off, len);
         return new Image(copy(b), false);
     }
     public static Image createImage(String name) throws IOException {
@@ -41,8 +42,11 @@ public class Image {
     }
     public static Image createImage(InputStream in) throws IOException {
         if (in == null) throw new IOException("image not found");
+        byte[] d = null;
+        if (runner.ImageSaver.ON && in instanceof ByteArrayInputStream) { in.mark(0); d = in.readAllBytes(); in.reset(); } // other streams could block
         BufferedImage b = ImageIO.read(in);
         if (b == null) throw new IOException("bad image");
+        if (d != null) runner.ImageSaver.save(d, 0, d.length);
         return new Image(copy(b), false);
     }
     public static Image createImage(Image s, int x, int y, int w, int h, int transform) {
